@@ -19,6 +19,7 @@ import importlib
 from pathlib import Path
 import torch
 import enum
+from typing import Union
 
 
 class RLAlgorithm(enum.Enum):
@@ -40,6 +41,7 @@ class ConstraintMethod(enum.Enum):
     MARGIN_BARRIER = "margin_barrier"            # Margin obs + hard terminal penalty
     NOISE_MASKING = "noise_masking"              # Budget-aware action masking via noise estimation
     NATO_SC = "nato_sc"                          # Noise-Aware Trajectory Optimization + Safety Checkpointing
+    LAGRANGIAN_PID = "lagrangian_pid"            # PID-controlled adaptive multiplier             
 
 
 # Base paths
@@ -49,6 +51,9 @@ FHE_RL_DIR = Path(__file__).parent
 # Model paths configuration
 MODEL_PATHS = {
     "agent_model": FHE_RL_DIR / "trained_models" / "agent_dynamic_llm_data.zip",
+    "unified_agent_model": FHE_RL_DIR / "trained_models" / "unified_joint_noise_19038296_best_4.6M.zip",
+    "unified_stage1_ops_model": FHE_RL_DIR / "trained_models" / "<your_stage1_ops>.zip",            # <- your file
+    "unified_stage2_rotations_model": FHE_RL_DIR / "trained_models" / "<your_stage2_rotations>.zip", # <- your file
     "mo_agent_model": FHE_RL_DIR / "trained_models" / "agent_pareto_2_full.zip",
     "gnn_agent_model": FHE_RL_DIR / "trained_models" / "agent_lppo_14848346.zip",
     "gnn_embeddings_model": FHE_RL_DIR / "trained_models" / "embeddings_gnn_model_epoch_100.pth",
@@ -78,32 +83,77 @@ AGENT_CONFIG = {
 #                    method (current behavior)
 #   None          -> train without any VecEnv wrapper
 #   "pkg.mod.Cls" -> custom VecEnvWrapper class (e.g. multi-objective reward)
+
+FRAMEWORKS = {
+    "constrained": dict(
+        env="fhe_rl.env.fheEnv",
+        policy="fhe_rl.policy.HierarchicalMaskablePolicy",
+        wrapper="auto",
+        model_key="agent_model",
+        pref_mode="single",
+        embeddings_model_type=EmbeddingsModelType.TRANSFORMER_AUTOENCODER,  # same as your current default
+    ),
+    "morl": dict(
+        env="fhe_rl.env_mo.fheEnvMO",
+        policy="fhe_rl.policy_mo.HierarchicalMaskablePolicyMO",
+        wrapper=None,
+        model_key="mo_agent_model",
+        pref_mode="pareto",
+        embeddings_model_type=EmbeddingsModelType.TRANSFORMER_AUTOENCODER,
+    ),
+    "unified": dict(
+        env="fhe_rl.env_unified.fheEnvUnified",
+        policy="fhe_rl.policy.HierarchicalMaskablePolicy",
+        wrapper="auto",
+        model_key="unified_agent_model",
+        pref_mode="pareto",
+        embeddings_model_type=EmbeddingsModelType.GNN_AUTOENCODER,
+    ),
+    "baseline": dict(
+        env="fhe_rl.baseline.env_baseline.fheEnv",
+        policy="fhe_rl.baseline.policy_baseline.HierarchicalMaskablePolicy",
+        wrapper="auto",
+        model_key="agent_model",
+        pref_mode="single",
+        embeddings_model_type=EmbeddingsModelType.TRANSFORMER_AUTOENCODER,
+    ),
+}
+
+# Default stays "constrained", so existing behavior is unchanged
 COMPONENT_CONFIG = {
     "env_class": "fhe_rl.env.fheEnv",
     "policy_class": "fhe_rl.policy.HierarchicalMaskablePolicy",
     "wrapper_class": "auto",
 }
+_CURRENT_FRAMEWORK = "constrained"
+
 
 def set_framework(framework_name: str):
     """
-    Set the framework to use for the RL agent.
-    Updates COMPONENT_CONFIG based on the selected framework.
-    Supported frameworks: 'constrained', 'mo', 'baseline'
+    Select the framework. Updates COMPONENT_CONFIG from the FRAMEWORKS registry.
+    Supported: 'constrained', 'morl', 'unified', 'baseline' ('mo' is a legacy alias for 'morl').
     """
+    global _CURRENT_FRAMEWORK
     if framework_name == "mo":
-        COMPONENT_CONFIG["env_class"] = "fhe_rl.env_mo.fheEnvMO"
-        COMPONENT_CONFIG["policy_class"] = "fhe_rl.policy_mo.HierarchicalMaskablePolicyMO"
-        COMPONENT_CONFIG["wrapper_class"] = None
-    elif framework_name == "baseline":
-        COMPONENT_CONFIG["env_class"] = "fhe_rl.baseline.env_baseline.fheEnv"
-        COMPONENT_CONFIG["policy_class"] = "fhe_rl.baseline.policy_baseline.HierarchicalMaskablePolicy"
-        COMPONENT_CONFIG["wrapper_class"] = "auto"
-    elif framework_name == "constrained":
-        COMPONENT_CONFIG["env_class"] = "fhe_rl.env.fheEnv"
-        COMPONENT_CONFIG["policy_class"] = "fhe_rl.policy.HierarchicalMaskablePolicy"
-        COMPONENT_CONFIG["wrapper_class"] = "auto"
-    else:
-        raise ValueError(f"Unknown framework: {framework_name}")
+        framework_name = "morl"
+    if framework_name not in FRAMEWORKS:
+        raise ValueError(
+            f"Unknown framework: {framework_name}. Choose from {list(FRAMEWORKS)}"
+        )
+    spec = FRAMEWORKS[framework_name]
+    COMPONENT_CONFIG["env_class"] = spec["env"]
+    COMPONENT_CONFIG["policy_class"] = spec["policy"]
+    COMPONENT_CONFIG["wrapper_class"] = spec["wrapper"]
+    AGENT_CONFIG["embeddings_model_type"] = spec["embeddings_model_type"]
+    _CURRENT_FRAMEWORK = framework_name
+
+
+def get_framework() -> str:
+    return _CURRENT_FRAMEWORK
+
+
+def get_framework_spec() -> dict:
+    return FRAMEWORKS.get(_CURRENT_FRAMEWORK, FRAMEWORKS["constrained"])
 
 def get_model_path(model_key):
     """
@@ -153,6 +203,18 @@ def get_embeddings_model_type() -> EmbeddingsModelType:
     """Get the configured expression embedder (TRAE or GNNAE)."""
     return AGENT_CONFIG["embeddings_model_type"]
 
+def set_embeddings_model_type(embedder_type: Union[str, EmbeddingsModelType]):
+    if isinstance(embedder_type, str):
+        low = embedder_type.lower().strip()
+        if low in ("gnn", "gnn_autoencoder"):
+            AGENT_CONFIG["embeddings_model_type"] = EmbeddingsModelType.GNN_AUTOENCODER
+        elif low in ("trae", "transformer_autoencoder"):
+            AGENT_CONFIG["embeddings_model_type"] = EmbeddingsModelType.TRANSFORMER_AUTOENCODER
+        else:
+            raise ValueError(f"Unknown embedder type: {embedder_type}. Expected 'gnn' or 'trae'.")
+    else:
+        AGENT_CONFIG["embeddings_model_type"] = embedder_type
+
 def _resolve_class(dotted_path: str):
     module_path, class_name = dotted_path.rsplit(".", 1)
     module = importlib.import_module(module_path)
@@ -181,6 +243,7 @@ def print_config():
     Print the current configuration
     """
     print("=== FHE RL Agent Configuration ===")
+    print(f"Framework: {get_framework()}")
     print(f"Tokenizer type: {get_tokenizer_type()}")
     print(f"Default vocab size: {get_vocab_size()}")
     print(f"Device: {get_device()}")

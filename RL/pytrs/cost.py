@@ -226,6 +226,18 @@ def _calculate_cost_mo(expr: Expr,
         w_keys * get_unique_rotations(expr)
     )
 
+def exec_cost_mo(expr: Expr) -> float:
+    """MORL / unified execution cost: C_ops + rotations_cost + D_circ + D_mult."""
+    return _calculate_cost_mo(expr, w_keys=0.0)
+
+def keys_cost(expr: Expr) -> int:
+    """MORL / unified second objective: number of unique rotation keys."""
+    return get_unique_rotations(expr)
+
+def split_cost_mo(expr: Expr) -> tuple:
+    """(C_exec, C_keys) for MORL / unified."""
+    return exec_cost_mo(expr), keys_cost(expr)
+
 def calculate_cost(expr: Expr,
                w_ops=1.0,
                w_rot=None,

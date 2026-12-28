@@ -38,14 +38,25 @@ def load_embeddings(tokenizer_type=None, checkpoint_path=None, device=None):
         model = load_embedding_model_dynamic(checkpoint_path, device)
         return model, None
 
-def load_embeddings_from_config(tokenizer_type=None):
-    """Load the embedder selected in AGENT_CONFIG['embeddings_model_type'].
+def load_embeddings_from_config(tokenizer_type=None, embedder_type=None):
+    """Load the embedder selected in AGENT_CONFIG['embeddings_model_type'] or embedder_type.
 
     Returns (model, tokenizer) to match the TRAE loader. The GNN extractor
     has no tokenizer, so the second value is None.
     """
     try:
-        embedder_type = get_embeddings_model_type()
+        if embedder_type is not None:
+            if isinstance(embedder_type, str):
+                low = embedder_type.lower().strip()
+                if low in ("gnn", "gnn_autoencoder"):
+                    embedder_type = EmbeddingsModelType.GNN_AUTOENCODER
+                elif low in ("trae", "transformer_autoencoder"):
+                    embedder_type = EmbeddingsModelType.TRANSFORMER_AUTOENCODER
+                else:
+                    raise ValueError(f"Unknown embedder type: {embedder_type}")
+        else:
+            embedder_type = get_embeddings_model_type()
+
         if embedder_type == EmbeddingsModelType.GNN_AUTOENCODER:
             from .gnn_embeddings import FHEFeatureExtractor
             return FHEFeatureExtractor(model_path=get_model_path("gnn_embeddings_model")), None
@@ -58,7 +69,25 @@ def load_embeddings_from_config(tokenizer_type=None):
         print(f"Error: {e}")
         sys.exit(1)
 
-def create_rules(path: str, rotations_rules_path: str = None):
+def create_rules(path: str = None, rotations_rules_path: str = None, rules_subset: str = "all"):
+    import os
+    if rules_subset == "ops":
+        rotations_rules_path = None
+    elif rules_subset == "rotations":
+        path = None
+    else:
+        if rotations_rules_path is None and path is not None:
+            base_dir = os.path.dirname(path) if os.path.dirname(path) else "."
+            cand = os.path.join(base_dir, "rotations_rules.txt")
+            if os.path.exists(cand):
+                rotations_rules_path = cand
+            elif os.path.exists("rotations_rules.txt"):
+                rotations_rules_path = "rotations_rules.txt"
+            else:
+                repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+                cand2 = os.path.join(repo_root, "rotations_rules.txt")
+                if os.path.exists(cand2):
+                    rotations_rules_path = cand2
     return _create_rules(path, rotations_rules_path)
 
 def load_embedding_model_dynamic(checkpoint_path=None, device=DEVICE):

@@ -157,6 +157,12 @@ public:
 
   static inline bool auto_enc_params_selection_enabled() {return automatic_enc_params_enabled_ ;}
 
+  static inline void set_rl_options(int budget, bool staged)
+  {
+    rl_budget_ = budget;
+    rl_staged_ = staged;
+  }
+
 private:
   using FuncsTable = std::unordered_map<std::string, std::shared_ptr<ir::Func>>;
 
@@ -178,6 +184,9 @@ private:
 
   static int canonical_bsgs_base_;
   static std::vector<std::vector<int>> layer_diags_collector_;
+  
+  static int rl_budget_;
+  static bool rl_staged_;
 };
 
 std::ostream &operator<<(std::ostream &os, Compiler::Ruleset ruleset);

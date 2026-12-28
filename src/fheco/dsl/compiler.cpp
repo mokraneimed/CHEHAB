@@ -54,6 +54,9 @@ int Compiler::canonical_bsgs_base_ = 0;
 
 std::vector<std::vector<int>> Compiler::layer_diags_collector_;
 
+int Compiler::rl_budget_ = 0;
+bool Compiler::rl_staged_ = false;
+
 extern "C"
 {
   void modify_string(char *str, size_t len);
@@ -900,6 +903,8 @@ void Compiler::call_rl_vectorizer(int vector_width, float w_ops, float w_keys, c
   if (w_ops >= 0.0f) {
       cmd << " --w_ops " << w_ops;
   }
+  if (rl_budget_ >= 0) cmd << " --budget " << rl_budget_;
+  if (rl_staged_) cmd << " --staged";  
   std::cout << "Executing: " << cmd.str() << '\n';
   const int rc = std::system(cmd.str().c_str());
   /*-----------------------------------------------------------------
