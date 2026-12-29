@@ -168,7 +168,7 @@ def run_agent(expressions_file: str, embeddings_model, model_filepath: str, outp
     rules_path = Path("rules.txt")
     if not rules_path.is_file():
         rules_path = Path(__file__).resolve().parent.parent / "rules.txt"
-    rules_list = create_rules(str(rules_path))
+    rules_list = create_rules(str(rules_path), rules_subset="ops")
     rules_list["END"] = None
     results = []
     max_positions = 16

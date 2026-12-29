@@ -5,7 +5,14 @@ from rules import create_rules
 try:
     from . import config as pytrs_config
 except ImportError:
-    import config as pytrs_config
+    # pytrs/__init__.py imports this file as a top-level module ("cost"), so the
+    # relative import fails. Use the package's config so that setting
+    # pytrs.config.framework is seen here (a bare "import config" would load a
+    # second, separate copy of config.py).
+    try:
+        import pytrs.config as pytrs_config
+    except ImportError:
+        import config as pytrs_config
 
 LITERAL = 0
 STRUCTURE = 2000
@@ -205,7 +212,7 @@ def _calculate_cost_constrained(expr: Expr,
                w_vec=-1.0,
                ) -> float:
     return (
-        w_ops * operations_cost(expr) +
+        w_ops * _operations_cost_constrained(expr) +
         w_rot * rotations_cost(expr) +
         w_depth * get_normal_depth(expr) +
         w_muldepth * get_multiplicative_depth(expr) 
@@ -213,18 +220,22 @@ def _calculate_cost_constrained(expr: Expr,
 
 def _calculate_cost_mo(expr: Expr,
                w_ops=1.0,
-               w_rot=0.0,
+               w_rot=1.0,
                w_depth=1.0,
                w_muldepth=1.0,
                w_keys=1.0
                ) -> float:
     return (
-        w_ops * operations_cost(expr) +
+        w_ops * _operations_cost_mo(expr) +
         w_rot * rotations_cost(expr) +
         w_depth * get_normal_depth(expr) +
         w_muldepth * get_multiplicative_depth(expr) +
         w_keys * get_unique_rotations(expr)
     )
+
+def cost_constrained(expr: Expr) -> float:
+    """Constrained framework cost: C_ops + rotations_cost + D_circ + D_mult."""
+    return _calculate_cost_constrained(expr)
 
 def exec_cost_mo(expr: Expr) -> float:
     """MORL / unified execution cost: C_ops + rotations_cost + D_circ + D_mult."""
@@ -250,7 +261,7 @@ def calculate_cost(expr: Expr,
         return _calculate_cost_mo(
             expr, 
             w_ops=w_ops, 
-            w_rot=0.0 if w_rot is None else w_rot, 
+            w_rot=1.0 if w_rot is None else w_rot, 
             w_depth=w_depth, 
             w_muldepth=w_muldepth, 
             w_keys=1.0 if w_keys is None else w_keys
