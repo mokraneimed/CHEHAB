@@ -17,7 +17,7 @@ from typing import Optional
 from .benchmark_runner import (
     run_one_point, save_solution_to_he, cleanup_solutions_cache,
     discover_benchmarks, is_poly_benchmark,
-    POLY_BENCHMARK,
+    POLY_BENCHMARK, set_agent,
 )
 from .bisection       import build_coarse_grid, bisect_interval, DEFAULT_MAX_BISECT_DEPTH
 from .pareto_frontier import get_pareto_frontier
@@ -31,6 +31,26 @@ from .display         import (
 # ═══════════════════════════════════════════════════════════════════════════════
 #  PROMPT HELPERS
 # ═══════════════════════════════════════════════════════════════════════════════
+
+def _pick_agent() -> None:
+    print()
+    print("  1. MORL agent     - preference only")
+    print("  2. Unified agent  - preference + noise budget")
+    while True:
+        raw = _ask("Choose agent", "1")
+        if raw == "1":
+            set_agent("morl")
+            return
+        if raw == "2":
+            break
+        print(_err("  Enter 1 or 2."))
+
+    while True:
+        raw = _ask("Noise budget in bits", "369")
+        if raw.isdecimal() and int(raw) > 0:
+            set_agent("unified", int(raw))
+            return
+        print(_err("  Please enter a positive integer."))
 
 def _ask(prompt: str, default: str = "") -> str:
     suffix = f" [{default}]" if default else ""
@@ -289,6 +309,7 @@ def run_interactive(mode: Optional[str] = None) -> None:
             if raw == "2":  mode = "menu";   break
             print(_err("  Enter 1 or 2."))
 
+    _pick_agent()
     if mode == "direct":
         run_direct_mode()
     elif mode == "menu":

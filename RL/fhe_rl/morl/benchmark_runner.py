@@ -40,6 +40,12 @@ CSE_ENABLED             = 1
 
 POLY_BENCHMARK          = "polynomials_coyote"
 
+AGENT:  str = "morl"
+BUDGET: int = -1 
+
+def set_agent(agent: str, budget: int = -1) -> None:
+    global AGENT, BUDGET
+    AGENT, BUDGET = agent, budget
 
 # ── discovery ──────────────────────────────────────────────────────────────────
 
@@ -84,10 +90,12 @@ def _build_cmd(benchmark: str, slot_count: int, w_ops: float,
             f"1 {CSE_ENABLED} 1 0 {w_ops} {w_keys}"
         )
     else:
+        # vectorize slots framework opt window quantifier cse const_fold
+        # backend w_ops scheme budget
         return (
-            f"./{benchmark} {VECTORIZE_CODE} {slot_count} "
+            f"./{benchmark} {VECTORIZE_CODE} {slot_count} {AGENT} "
             f"{OPTIMIZATION_METHOD} {WINDOW_SIZE} 1 {CSE_ENABLED} 1 "
-            f"0 {w_ops} {w_keys}"
+            f"0 {w_ops} 0 {BUDGET}"
         )
 
 
@@ -202,6 +210,9 @@ def run_one_point(
                     final_keys_cost = float(clean.split(':')[1].strip())
                 except (IndexError, ValueError):
                     pass
+            m = re.search(r'\[unified run\].*ops [\d.]+->([\d.]+), keys [\d.]+->([\d.]+)', clean)
+            if m:
+                final_ops_cost, final_keys_cost = float(m.group(1)), float(m.group(2))    
 
         proc.wait(timeout=COMPILE_TIMEOUT_SECONDS)
 

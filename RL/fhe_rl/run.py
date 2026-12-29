@@ -92,7 +92,7 @@ def run_agent_unified(
         env = DummyVecEnv([lambda: Monitor(EnvCls(
             rules_list, [expr], max_positions=16, embeddings_model=embeddings_model,
             budget_options=train_budgets, constraint_method=constraint_method,
-            constraint_metric=constraint_metric, verbose=False,
+            constraint_metric=constraint_metric, verbose=True,
         ))])
         return PPO(policy=PolicyCls, env=env).load(path), env
 

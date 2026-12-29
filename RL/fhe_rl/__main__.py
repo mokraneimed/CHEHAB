@@ -494,7 +494,7 @@ def main(args=None):
         )
 
     else:
-        print("Invalid command. Use 'train', 'test', 'run' or 'interactive'.")
+        print("Invalid command. Use 'train' or 'interactive'.")
         usage()
 
 
