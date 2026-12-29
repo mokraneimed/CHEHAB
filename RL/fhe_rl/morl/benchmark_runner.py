@@ -81,13 +81,13 @@ def _build_cmd(benchmark: str, slot_count: int, w_ops: float,
     w_keys = round(1.0 - w_ops, 10)
     if is_poly_benchmark(benchmark):
         ea = extra_args or {}
-        tree_depth = ea.get("tree_depth", 5)
-        instance   = ea.get("instance",   1)
-        regime     = ea.get("regime",     "100-50")
+        # depth iteration regime vectorize framework opt window quantifier
+        # backend cse scheme w_ops const_fold budget staged
         return (
-            f"./{benchmark} {tree_depth} {instance} {regime} "
-            f"{VECTORIZE_CODE} {OPTIMIZATION_METHOD} {WINDOW_SIZE} "
-            f"1 {CSE_ENABLED} 1 0 {w_ops} {w_keys}"
+            f"./{benchmark} {ea.get('tree_depth', 5)} {ea.get('instance', 1)} "
+            f"{ea.get('regime', '100-50')} {VECTORIZE_CODE} {AGENT} "
+            f"{OPTIMIZATION_METHOD} {WINDOW_SIZE} 1 0 {CSE_ENABLED} 0 "
+            f"{w_ops} 1 {BUDGET} 0"
         )
     else:
         # vectorize slots framework opt window quantifier cse const_fold
