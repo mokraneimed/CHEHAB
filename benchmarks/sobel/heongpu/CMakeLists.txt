@@ -18,8 +18,18 @@ if(DEFINED ENV{CONDA_PREFIX})
 endif()
 
 if(NOT DEFINED CMAKE_CUDA_ARCHITECTURES)
-    set(CMAKE_CUDA_ARCHITECTURES 80)   # A100; override with -DCMAKE_CUDA_ARCHITECTURES=...
+    execute_process(
+        COMMAND nvidia-smi --query-gpu=compute_cap --format=csv,noheader
+        OUTPUT_VARIABLE _cap
+        RESULT_VARIABLE _rc
+        ERROR_QUIET)
+    if(_rc EQUAL 0 AND _cap MATCHES "^([0-9]+)\\.([0-9])")
+        set(CMAKE_CUDA_ARCHITECTURES "${CMAKE_MATCH_1}${CMAKE_MATCH_2}")
+    else()
+        set(CMAKE_CUDA_ARCHITECTURES 80)
+    endif()
 endif()
+message(STATUS "CUDA arch: ${CMAKE_CUDA_ARCHITECTURES}")
 
 project(generated_fhe LANGUAGES CXX CUDA)
 

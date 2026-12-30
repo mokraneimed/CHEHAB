@@ -101,6 +101,15 @@ int main(int argc, char **argv)
 int scheme = 0; // 0 = BFV, 1 = CKKS
   if (argc > 11) scheme = stoi(argv[11]);
 
+  int budget = -1;
+  if (argc > 12) budget = stoi(argv[12]);
+
+  bool staged = false;
+  if (argc > 13) staged = stoi(argv[13]);
+
+  Compiler::set_rl_options(budget, staged);
+
+
 
 if (cse)
   {
