@@ -10,8 +10,13 @@ ENV_NAME="${ENV_NAME:-chehabEnv}"
 INSTALL_PREFIX="${INSTALL_PREFIX:-${HOME}/local/heongpu-conda}"
 BUILD_DIR="/tmp/${USER}_heongpu_build"
 HEONGPU_REPO="https://github.com/Alisah-Ozcan/HEonGPU.git"
-HEONGPU_BRANCH="main"
-CUDA_ARCH="${CUDA_ARCH:-80}"      # 80 = A100; override: CUDA_ARCH=90 ./script.sh
+HEONGPU_BRANCH="v1.1.4"
+if [ -z "${CUDA_ARCH:-}" ]; then
+    # compute_cap looks like "7.0" (V100) or "8.0" (A100); drop the dot
+    CUDA_ARCH="$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null | head -n1 | tr -d '. ' || true)"
+    # fall back if nvidia-smi is missing, fails, or prints something unexpected
+    [[ "${CUDA_ARCH}" =~ ^[0-9]{2,3}$ ]] || CUDA_ARCH=80
+fi
 JOBS="${JOBS:-$(nproc)}"
 
 echo "==========================================================="

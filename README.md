@@ -142,21 +142,26 @@ python3 generate_dot_product.py --slot_count 4
 #### General Command Format
 
 ```bash
-./<benchmark> <vectorize_code> <slot_count> <framework> <optimization_method> <window> <call_quantifier> <cse> <const_folding> <backend> <w_ops>
+./<benchmark> <vectorize_code> <slot_count> <framework> <optimization_method> <window> <call_quantifier> <cse> <const_folding> <backend> <w_ops> <scheme> <budget> <staged>
 ```
 
-| Argument            | Description                               |
-|---------------------|-------------------------------------------|
-| `vectorize_code`    | 0/1 - Scalar or vectorized code           |
-| `slot_count`        | Number of input slots                     |
-| `framework`         | The optimization framework to use (e.g., `morl`, `constrained`) |
-| `optimization_method` | Specific optimization mode within the framework (e.g., 0 for e-graph, 1 for RL) |
-| `window`            | Vectorization window size                 |
-| `call_quantifier`   | 0/1 - Enable metric collection            |
-| `cse`               | 0/1 - Enable common subexpression elimination |
-| `const_folding`     | 0/1 - Enable constant folding             |
-| `backend`           | Backend target (0 for SEAL, 1 for Lattigo, 2 for HEonGPU). For our Lattigo guide, use `1` |
-| `w_ops`             | Weight for execution time (operations) in RL (e.g., 0.8). Must be between 0 and 1. Note: `w_keys` (weight for keys) is automatically computed as `1 - w_ops`. |
+Arguments are positional: to set one, you must also provide all the arguments before it.
+
+| # | Argument | Description | Default |
+|---|----------|-------------|---------|
+| 1 | `vectorize_code` | `1`: run the vectorization pipeline, `0`: simplification only | `1` |
+| 2 | `slot_count` | Number of input slots | `1` |
+| 3 | `framework` | RL framework: `morl` or `constrained` | `constrained` |
+| 4 | `optimization_method` | `0`: e-graph, `1`: RL | `0` |
+| 5 | `window` | Vectorization window size | `0` |
+| 6 | `call_quantifier` | `0/1`: print circuit analysis metrics | `1` |
+| 7 | `cse` | `0/1`: common subexpression elimination and operand ordering | `1` |
+| 8 | `const_folding` | `0/1`: constant folding | `1` |
+| 9 | `backend` | `0`: SEAL, `1`: Lattigo, `2`: HEonGPU | `0` |
+| 10 | `w_ops` | Execution time weight, in [0, 1] (`w_keys = 1 - w_ops`) | `0.5` |
+| 11 | `scheme` | `0`: BFV, `1`: CKKS (passed to HEonGPU code generation) | `0` |
+| 12 | `budget` | Noise budget for the RL agent, `-1`: not specified | `-1` |
+| 13 | `staged` | `0/1`: enable staged RL optimization | `0` |
 
 ---
 
